@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Form Cuti</title>
+<style>:root{--bg:#f5f6f8;--card:#fff;--tx:#17202a;--line:#d5dae1;--ac:#1f5fbf;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1c222b;--tx:#e8ecf1;--line:#333c48;--ac:#7fb0ff;--on:#0c1420;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:auto;max-width:1200px;padding:16px;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0;overflow-x:auto}
+input,select,button{font:inherit;padding:8px;margin:4px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--tx)}
+button,nav button[aria-selected=true]{cursor:pointer}form>button,nav button[aria-selected=true]{background:var(--ac);color:var(--on)}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}td form{display:inline}a{color:var(--ac)}img.ttd{height:36px;background:#fff}img.pratinjau{display:block;max-height:100px;max-width:260px;background:#fff;border:1px solid var(--line);margin:4px}img[hidden]{display:none}.geser{overflow:auto;max-height:70vh}table.data{white-space:nowrap}table.data th{position:sticky;top:0;background:var(--card);border-bottom:2px solid var(--ac)}table.data th:not([data-x]){cursor:pointer}table.data tbody tr:nth-child(even){background:var(--bg)}table.data td:nth-child(4){white-space:normal;min-width:4em}#tambah{background:var(--card);color:var(--tx)}</style>
+<h2>Form Cuti Karyawan</h2><nav><button data-t="cuti">Ajukan Cuti</button><button data-t="user">User</button><button data-t="sum">Ringkasan</button></nav>
+<div data-p="cuti"><section><h2>Ajukan Cuti</h2><form method="post" action="/cuti" enctype="multipart/form-data">
+<select name="user_id" required>{% for u in users %}<option value="{{u.id}}">{{u.nama}}</option>{% endfor %}</select>
+<select name="jenis"><option>Tahunan</option><option>Bersalin</option><option>Alasan Penting</option></select>
+<div id="tanggal"><div>Tanggal <input type="date" name="mulai" required> s/d <input type="date" name="sampai"></div></div><button type="button" id="tambah">+ Tambah tanggal</button>
+<input type="number" name="hari" min="1" placeholder="Hari (otomatis)"><input name="keperluan" placeholder="Keperluan" required><h2>Leader &amp; Atasan</h2>{% for r in ['leader','atasan'] %}<div>{{r|title}}
+<input name="nama_{{r}}" placeholder="Nama {{r}}" value="{{pejabat[r].nama if r in pejabat}}" required>
+<input type="file" name="ttd_{{r}}" accept="image/png" {{'' if r in pejabat else 'required'}}>
+{% if r in pejabat %}<small>TTD tersimpan, upload hanya kalau mau ganti</small>{% endif %}</div>{% endfor %}
+<button>Simpan</button></form>
+</section>
+</div>
+<div data-p="user"><section><h2>{{'Edit' if edit else 'Tambah'}} User</h2><form method="post" action="/user" enctype="multipart/form-data">
+<input type="hidden" name="id" value="{{edit.id if edit}}">
+{% for k,l in [('nama','Nama'),('nik','NIK'),('alamat','Alamat'),('hp','Nomor HP'),('divisi','Divisi')] %}<input name="{{k}}" placeholder="{{l}}" value="{{edit[k] if edit}}" required>{% endfor %}
+Jatah<input type="number" name="jatah" min="0" value="{{edit.jatah if edit else 12}}">TTD (PNG)<input type="file" name="ttd" accept="image/png"><button>Simpan</button></form>
+</section>
+
+<section><h2>Data User</h2><div class="geser"><table class="data"><thead><tr><th>Nama<th>NIK<th>HP<th>Alamat<th data-x>TTD<th data-x>Aksi</tr></thead><tbody>
+{% for u in users %}<tr><td>{{u.nama}}<td>{{u.nik}}<td>{{u.hp}}<td>{{u.alamat}}<td>{% if u.ttd %}<img class="ttd" src="/ttd/user/{{u.id}}" alt="ttd">{% else %}belum ada{% endif %}<td><a href="/?edit={{u.id}}">Edit</a>
+<form method="post" action="/user/{{u.id}}/hapus" onsubmit="return confirm('Hapus user ini?')"><button>Hapus</button></form>{% endfor %}</tbody></table></div></section>
+<section id="sisacuti"><h2>Sisa Cuti {{th}}</h2>
+Tahun <select onchange="location.href='/?th='+this.value+'#sisacuti'">{% for t in tahun %}<option {{'selected' if t==th}}>{{t}}</option>{% endfor %}</select>
+<div class="geser"><table class="data"><thead><tr><th>Nama<th>NIK<th>Jatah{% for b in ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'] %}<th>{{b}}{% endfor %}<th>Terpakai<th>Sisa</tr></thead><tbody>
+{% for u in users %}<tr><td>{{u.nama}}<td>{{u.nik}}<td>{{u.jatah}}{% for n in bulan[u.id] %}<td>{{n or '-'}}{% endfor %}<td>{{pakai[u.id]}}<td><b>{{u.jatah-pakai[u.id]}}</b>{% endfor %}</tbody></table></div></section>
+</div>
+<div data-p="sum">
+<section><h2 id="riwayat">Riwayat</h2><div class="geser"><table class="data"><thead><tr><th>Nama<th>Jenis<th>Tanggal<th>Hari<th data-x>Aksi</tr></thead><tbody>{% for c in cuti %}<tr><td>{{c.nama}}<td>{{c.jenis}}<td data-v="{{c.mulai}}">{{c.teks}}<td>{{c.hari}} hari<td><a href="/cuti/{{c.id}}.docx">Word</a> <a href="/cuti/{{c.id}}.pdf">PDF</a>
+<form method="post" action="/cuti/{{c.id}}/hapus" onsubmit="return confirm('Hapus?')"><button>Hapus</button></form>{% endfor %}</tbody></table></div>
+</section>
+</div>
+<script>
+const tab=t=>{document.querySelectorAll('[data-p]').forEach(d=>d.hidden=d.dataset.p!==t);document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t))};
+document.querySelector('nav').onclick=e=>e.target.dataset.t&&tab(e.target.dataset.t);
+tab(location.search.includes('edit=')?'user':location.hash==='#riwayat'?'sum':'cuti');
+</script>
+<script>
+document.querySelectorAll('input[type=file]').forEach(f=>{
+  const img=document.createElement('img');img.className='pratinjau';img.alt='Preview tanda tangan';img.hidden=true;f.after(img);
+  const id=f.form.elements.id, lama=f.name==='ttd'?(id&&id.value?'/ttd/user/'+id.value:''):'/ttd/pejabat/'+f.name.slice(4);
+  const awal=()=>{img.hidden=!lama;if(lama)img.src=lama};
+  img.onerror=()=>img.hidden=true;
+  f.onchange=()=>{const x=f.files[0];if(!x)return awal();img.src=URL.createObjectURL(x);img.hidden=false};
+  awal();
+});
+</script>
+<script>
+document.querySelectorAll('table.data').forEach(t=>{
+  const cari=document.createElement('input');cari.type='search';cari.placeholder='Cari...';t.parentNode.before(cari);
+  const body=t.tBodies[0];
+  cari.oninput=()=>[...body.rows].forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(cari.value.toLowerCase()));
+  t.tHead.onclick=e=>{
+    const th=e.target.closest('th');if(!th||th.hasAttribute('data-x'))return;
+    const i=th.cellIndex,arah=th.dataset.arah==='1'?-1:1;
+    [...th.parentNode.cells].forEach(c=>{delete c.dataset.arah;c.textContent=c.textContent.replace(/ [▲▼]$/,'')});
+    th.dataset.arah=arah;th.textContent+=arah===1?' ▲':' ▼';
+    const v=r=>(r.cells[i].dataset.v||r.cells[i].textContent).trim().replace(/^-$/,'0');
+    body.append(...[...body.rows].sort((a,b)=>arah*v(a).localeCompare(v(b),'id',{numeric:true})));
+  };
+});
+if(location.search.includes('th='))tab('user');
+</script>
+<script>
+document.getElementById('tambah').onclick=()=>{
+  const d=document.createElement('div');
+  d.innerHTML='Tanggal <input type="date" name="mulai" required> s/d <input type="date" name="sampai"> <button type="button">Hapus</button>';
+  d.querySelector('button').onclick=()=>d.remove();
+  document.getElementById('tanggal').append(d);
+};
+</script>
